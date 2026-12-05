@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dcmarket"
-version = "0.2.0.dev0"
+version = "0.2.0"
 description = "Sync and asyncio Python clients for DC Market images, videos, model discovery, and account usage"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -20,6 +20,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://market.dcaidc.com"
+Source = "https://github.com/dongchuanglantu-org/dcmarket-python"
 
 [project.optional-dependencies]
 test = ["pytest>=8", "pytest-cov>=5"]

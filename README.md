@@ -1,27 +1,26 @@
 # DC Market Python SDK
 
-**English** · [简体中文](README.zh-CN.md)
+**English** · [简体中文](https://github.com/dongchuanglantu-org/dcmarket-python/blob/v0.2.0/README.zh-CN.md)
 
-Generate and edit images, then use them as references for video. The `dcmarket` package provides a synchronous client (`DCMarket`) and an asyncio client (`AsyncDCMarket`) with the same methods and parameters.
+`dcmarket` is the Python client for the DC Market API. Generate and edit images, create, edit, or extend videos, list available models, and query account balances and usage. The synchronous client (`DCMarket`) and asyncio client (`AsyncDCMarket`) share the same methods and parameters.
 
 ## Installation
 
 Requires Python 3.10 or later.
 
 ```shell
-python -m pip install dcmarket
-export DCMARKET_API_KEY="your-platform-api-key"
+python -m pip install --upgrade dcmarket
 ```
 
-PyPI version 0.1.0 provides image and video operations. To use the model and account queries shown below, install the SDK from the repository root.
+## Quickstart
+
+Set your DC Market API key. Both clients read it from the environment.
 
 ```shell
-python -m pip install .
+export DCMARKET_API_KEY="your-api-key"
 ```
 
-Both clients read `DCMARKET_API_KEY` and default to `https://market.dcaidc.com/v1`. You can pass `api_key`, `base_url` and a request `timeout` in seconds when creating a client. Use models enabled for your account. On deployments that require real-name verification, the account owner must complete verification before calling the API. An unverified account receives HTTP 403 with code `realname_required`.
-
-## Generate your first image
+Call `images.generate()` to generate an image and get its download URL.
 
 ```python
 from dcmarket import DCMarket
@@ -35,7 +34,9 @@ with DCMarket() as dc:
     print(image.data[0].url)
 ```
 
-Image calls return the result directly. To receive base64 data, request `response_format="b64_json"` and read `image.data[0].b64_json`. The full response is available as `image.raw`.
+The call returns when the image is ready. For Base64 output, pass `response_format="b64_json"` and read `image.data[0].b64_json`. Access the full response through `image.raw`.
+
+Both clients use `https://market.dcaidc.com/v1` by default. To configure a client explicitly, pass `api_key`, `base_url`, or a request `timeout` in seconds.
 
 ## Edit an image
 
@@ -57,7 +58,9 @@ with DCMarket() as dc:
 
 ## Generate and download a video
 
-Save this example as `make_video.py` and run `python make_video.py`. It generates a white mug, edits the body to navy blue, then animates the edited image into a five-second vertical video saved as `mug.mp4`. By default it uses `grok-imagine-video-1.5`. If you set `AUDIO_URL` to a publicly accessible audio file, the example selects `doubao-seedance-2-0-260128-max` for audio guidance. Your account needs access to the selected model.
+This example uses `gpt-image-2` to generate a product photo and change the mug's color. It passes the edited image to `grok-imagine-video-1.5` and downloads a five-second vertical video as `mug.mp4`.
+
+To use reference audio, set `AUDIO_URL` to an audio file the model can fetch. The example then selects the Seedance model shown below. Your API key needs access to the selected model.
 
 ```python
 import os
@@ -113,7 +116,9 @@ if __name__ == "__main__":
                 output.write(chunk)
 ```
 
-| Video input | Accepted form |
+### Video parameters
+
+| Parameter | Description |
 | --- | --- |
 | `resolution`, `aspect_ratio`, `size` | Presets such as `Resolution.P720` and `AspectRatio.R9_16`, plain strings such as `"16:9"`, or a pixel size such as `size="1280x720"` |
 | `first_frame_image`, `last_frame_image` | One image URL per frame, or a data URI where supported |
@@ -123,9 +128,9 @@ if __name__ == "__main__":
 
 To edit footage, call `dc.videos.edit(model=..., video=source_url, prompt=...)`. To extend it, use `dc.videos.extend(model=..., video=source_url, prompt=..., duration=5)`. In an extension, `duration` counts the **additional** seconds. Both methods return a task.
 
-## Asyncio
+## Async usage
 
-Set `IMAGE_URL` to a reference image the model can fetch. Optionally set `AUDIO_URL` to a reference audio file. This example follows the same model selection as the synchronous example and saves the result as `mug-async.mp4`.
+Use `async with AsyncDCMarket()` and await API calls and `task.wait()`. This example reads the reference image URL from `IMAGE_URL` and an optional audio URL from `AUDIO_URL`.
 
 ```python
 import asyncio
@@ -162,7 +167,7 @@ if __name__ == "__main__":
     asyncio.run(main(os.environ["IMAGE_URL"], os.getenv("AUDIO_URL")))
 ```
 
-## Model discovery
+## List and retrieve models
 
 List models visible to your API key or look up an individual model by its platform ID. Both methods return dictionaries with the service's original fields.
 
@@ -177,9 +182,9 @@ with DCMarket() as dc:
         print(dc.models.get(models[0]["id"]))
 ```
 
-## Account balance, keys and usage
+## Account balance, keys, and usage
 
-In the console, open **API Key 管理 → 访问 & 安全 → OpenAPI 查询** and enable access for the API key used for these queries. If the switch is off, the service returns HTTP 403 with code `platform_openapi_not_enabled`. Results cover the account that owns the key, including usage across its keys. The key listing returns metadata such as prefixes and quotas.
+In the console, enable account queries for your API key under **API Key 管理 → 访问 & 安全 → OpenAPI 查询**. These queries cover the account that owns the key, including usage across all its keys. If access is disabled, the API returns HTTP 403 with code `platform_openapi_not_enabled`.
 
 ```python
 from datetime import datetime, timedelta, timezone
@@ -200,9 +205,12 @@ with DCMarket() as dc:
     print("Usage records on this page:", len(records["data"]))
 ```
 
-Amounts are in yuan. Pass the returned strings directly to `Decimal` for arithmetic. Response timestamps use `YYYY-MM-DD HH:mm:ss` in UTC+8.
-
-Supply Python dates or `YYYY-MM-DD` strings for usage queries. The range includes both endpoints, up to 92 days. By default, `end` is today in UTC+8 and `start` is 30 days before `end`. Group a summary by day or model, and pass `model=` to filter records by exact model ID. Records are ordered newest first. Keys and records use 1-based pagination, with 20 items per page by default and a maximum of 100. With `AsyncDCMarket`, await each model or account call.
+| Field or parameter | Description |
+| --- | --- |
+| Amounts | Decimal strings in yuan. Pass them directly to `Decimal` for arithmetic. |
+| Dates | `start` and `end` accept `datetime.date` objects or `YYYY-MM-DD` strings. Ranges include both endpoints, up to 92 days. By default, `end` is today in UTC+8 and `start` is 30 days earlier. Response timestamps use `YYYY-MM-DD HH:mm:ss` in UTC+8. |
+| Usage | Group by day (`group_by="day"`) or by model (`group_by="model"`). Records are ordered newest first. Pass `model` to filter by exact model ID. |
+| Pagination | Keys and usage records use 1-based pagination, with 20 items per page by default and a maximum of 100. The key list includes prefixes, status, and quotas. |
 
 ## Resume a task and handle errors
 
@@ -223,11 +231,13 @@ with DCMarket() as dc:
         print("Generation failed:", exc.task_id, exc.code, exc.message)
 ```
 
-An `APIError` includes the HTTP `status_code`, service `code`, and `request_id` when available. A `NetworkError` during submission can occur after the platform accepts the job. The SDK does not automatically resubmit a paid request. In the sync client, a response that keeps delivering small chunks can delay the return from `wait()` past its polling deadline.
+An `APIError` includes the HTTP `status_code`, service `code`, and `request_id` when available. On deployments that require identity verification, HTTP 403 with code `realname_required` means the account owner must complete verification. A `NetworkError` may occur after the API accepts a video submission. Check the account's usage records before submitting again.
 
-## Runnable examples
+In the synchronous client, `wait()` checks its deadline after the current network read completes. A slow response can extend the wait beyond the polling deadline.
 
-The [synchronous script](examples/product_video.py) and [asyncio script](examples/product_video_async.py) edit the generated image and download to a temporary file before replacing the output. Use `--video-model` to choose another enabled model. Run these commands from the repository root.
+## Examples
+
+The [synchronous script](https://github.com/dongchuanglantu-org/dcmarket-python/blob/v0.2.0/examples/product_video.py) and [asyncio script](https://github.com/dongchuanglantu-org/dcmarket-python/blob/v0.2.0/examples/product_video_async.py) edit the generated image and download to a temporary file before replacing the output. Use `--video-model` to choose another enabled model. Run these commands from the repository root.
 
 ```shell
 python examples/product_video.py --video-model grok-imagine-video-1.5 --output mug.mp4
@@ -237,4 +247,4 @@ python examples/product_video.py --resume "${TASK_ID:?set TASK_ID to the saved t
 
 ## License
 
-[Apache License 2.0](LICENSE).
+[Apache License 2.0](https://github.com/dongchuanglantu-org/dcmarket-python/blob/v0.2.0/LICENSE).
